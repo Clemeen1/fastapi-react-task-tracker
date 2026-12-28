@@ -3,10 +3,11 @@ import { useState, useEffect } from 'react';
 //for redirecting to task page after successful logging in
 import { useNavigate } from "react-router-dom";
 
+//get the url used by routes, can be changed in the file
+import { BACKEND_URL } from "./config";
+
 export default function LoginPage({ currentUser, setCurrentUser }){
     const navigate = useNavigate(); //for redirecting to task page after successful logging in, useNavigate() is a React hook
-
-    const backendUrl = "http://127.0.0.1:8000"
 
     //login/register credentials
     const [usernameInput, setUsernameInput] = useState("")
@@ -16,7 +17,7 @@ export default function LoginPage({ currentUser, setCurrentUser }){
     async function handleRegisterUser(){
         if (!usernameInput.trim() || !passwordInput.trim()){return;}
         //send to backend as a payload to register
-        const response = await fetch(backendUrl + "/register", {
+        const response = await fetch(BACKEND_URL + "/register", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
@@ -42,7 +43,7 @@ export default function LoginPage({ currentUser, setCurrentUser }){
         e.preventDefault();
         if (!usernameInput.trim() || !passwordInput.trim()){return;}
         //send to backend as a payload to register
-        const response = await fetch(backendUrl + "/login", {
+        const response = await fetch(BACKEND_URL + "/login", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",

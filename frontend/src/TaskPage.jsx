@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 
-const backendUrl = "http://127.0.0.1:8000"
+//get the url used by routes, can be changed in the file
+import { BACKEND_URL } from "./config";
 
 export default function TaskPage({currentUser, setCurrentUser}){
     //list of tasks
@@ -40,7 +41,7 @@ export default function TaskPage({currentUser, setCurrentUser}){
         if (!userToken) return; //dont fetch if not logged in
 
         async function fetchTasks() {
-            const response = await fetch(`${backendUrl}/tasks`, {
+            const response = await fetch(`${BACKEND_URL}/tasks`, {
                 headers: {
                     "Authorization": `Bearer ${userToken}` //send the user token inside the headers object of the React fetch call.
                 }
@@ -63,7 +64,7 @@ export default function TaskPage({currentUser, setCurrentUser}){
         }
 
         //send the new task to backend to be added to database
-        const response = await fetch(backendUrl + "/tasks", {
+        const response = await fetch(BACKEND_URL + "/tasks", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
@@ -97,7 +98,7 @@ export default function TaskPage({currentUser, setCurrentUser}){
             setTaskList(taskList.filter((task) => task.task_id !== taskId));
         
         //send the request
-        const response = await fetch(`${backendUrl}/tasks/${taskId}`, {
+        const response = await fetch(`${BACKEND_URL}/tasks/${taskId}`, {
             method: "DELETE", 
             headers: {
                 "Content-Type": "application/json",
@@ -119,7 +120,7 @@ export default function TaskPage({currentUser, setCurrentUser}){
         //loop through tasklist, for each task return the new updated task if the task ids match, if not, return the same task
         setTaskList(taskList.map((task) => (task.task_id === taskId? {...task, completed: !task.completed} : task)));
 
-        const response = await fetch(`${backendUrl}/tasks/${taskId}`, {
+        const response = await fetch(`${BACKEND_URL}/tasks/${taskId}`, {
             method: "PUT",
             headers: {
                 "Content-Type": "application/json",
@@ -168,7 +169,7 @@ export default function TaskPage({currentUser, setCurrentUser}){
             ( task.task_id === tempEditedTaskId ? {...task, title: tempEditedTaskTitle, description: tempEditedTaskDesc, priority: tempEditedTaskPriority} : task)));
         
         //send to backend, update table with new title using taskId
-        const response = await fetch(backendUrl + "/tasks", {
+        const response = await fetch(BACKEND_URL + "/tasks", {
             method: "PUT",
             headers: {
                 "Content-Type": "application/json",
@@ -213,7 +214,7 @@ export default function TaskPage({currentUser, setCurrentUser}){
         const reorderedIds = reorderedTaskList.map((task) => task.task_id);
 
         //update the table with the new id sequence
-        const response = await fetch(backendUrl + "/tasks/reorder", {
+        const response = await fetch(BACKEND_URL + "/tasks/reorder", {
             method: "PUT",
             headers: {
                 "Content-Type": "application/json",
@@ -251,7 +252,7 @@ export default function TaskPage({currentUser, setCurrentUser}){
         const reorderedIds = taskList.map((task) => task.task_id);
 
         //update the table with the new id sequence
-        const response = await fetch(`${backendUrl}/tasks/reorder`, {
+        const response = await fetch(`${BACKEND_URL}/tasks/reorder`, {
             method: "PUT",
             headers: {
                 "Content-Type": "application/json",

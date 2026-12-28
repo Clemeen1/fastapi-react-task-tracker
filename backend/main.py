@@ -20,6 +20,20 @@ from dotenv import load_dotenv
 from fastapi import Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
+
+app = FastAPI()
+#allow incoming connection from Render, defaults to local host if local
+frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[frontend_url],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
 #helper function to create tables
 #ON DELETE CASCADE deletes all tasks associated with that user_id if the user is ever deleted
 def init_db():
@@ -129,19 +143,7 @@ def get_current_user(incoming_credentials: HTTPAuthorizationCredentials = Depend
         raise HTTPException(status_code=401, detail="Token has expired")
     except jwt.InvalidTokenError:
         raise HTTPException(status_code=401, detail="Invalid token")
-
-
-app = FastAPI()
-#allow incoming connection from react server
-origins = ["http://localhost:5173",]
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+    
 
 # Shape of data sent by the frontend when creating a task
 class TaskCreate(BaseModel):

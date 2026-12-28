@@ -1,7 +1,10 @@
 import { useState, useEffect } from 'react';
 
+//get the url used by routes, can be changed in the file
+import { BACKEND_URL } from "./config";
+
 export default function Account({currentUser, setCurrentUser}){
-    const backendUrl = "http://127.0.0.1:8000"
+
     
     //for changing password
     const [currentPasswordInput, setCurrentPasswordInput] = useState("");
@@ -26,7 +29,7 @@ export default function Account({currentUser, setCurrentUser}){
             return;
         }
         //send in the usertoken and password to check and the new password
-        const response = await fetch(backendUrl + "/account/change_password", {
+        const response = await fetch(BACKEND_URL + "/account/change_password", {
             method: "PUT",
             headers: {
                 "Content-Type": "application/json",
@@ -61,7 +64,7 @@ export default function Account({currentUser, setCurrentUser}){
         }
 
         //send in the usertoken and password to check and the new display_name
-        const response = await fetch(backendUrl + "/account/change_display_name", {
+        const response = await fetch(BACKEND_URL + "/account/change_display_name", {
             method: "PUT",
             headers: {
                 "Content-Type": "application/json",
@@ -95,7 +98,7 @@ export default function Account({currentUser, setCurrentUser}){
             return;
         }
         //send in the usertoken and password to check
-        const response = await fetch(backendUrl + "/account/delete_account", {
+        const response = await fetch(BACKEND_URL + "/account/delete_account", {
             method: "DELETE",
             headers: {
                 "Content-Type": "application/json",
