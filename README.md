@@ -22,7 +22,7 @@ A full-stack task management web application built with **FastAPI**, **SQLite**,
 │   ├── requirements.txt     # Backend Python dependencies
 │   └── .env.example         # Environment variable template
 ├── frontend/
-│   ├── src/                 # React components (TaskPage, LoginPage, AccountPage, NavBar)
+│   ├── src/                 # React components (TaskPage, LoginPage, AccountPage, Layout)
 │   └── package.json         # Frontend dependencies
 └── .gitignore
 ```
