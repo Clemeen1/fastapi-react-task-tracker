@@ -1,72 +1,64 @@
-FastAPI + React Task Manager
+# FastAPI + React Task Manager
 
-A full-stack task management web application built with FastAPI, SQLite, and React. Designed with a focus on backend security, RESTful API design, data isolation, and automated integration testing.
+A full-stack task management web application built with **FastAPI**, **SQLite**, and **React**. Designed with a focus on backend security, RESTful API design, data isolation, and automated integration testing.
 
-Features
+## Features
 
-• JWT Authentication & Security: Stateless authentication using HTTPBearer tokens, PBKDF2 password hashing, and environment-managed signing keys (python-dotenv).
-• Multi-User Data Isolation: Every task query and mutation is scoped by authenticated user_id, blocking unauthorized cross-user access (404 / 401).
-• Relational SQLite Schema: Enforces foreign-key constraints (PRAGMA foreign_keys = ON) with ON DELETE CASCADE so deleting a user account automatically wipes all associated tasks.
-• Full Task Management: Create, edit, complete, filter (by title, priority 1–5, and completion status), sort, and drag-and-drop reorder tasks with persistent ordering.
-• Account Management: Update display names, change passwords with current-password verification, and delete accounts.
-• Automated Test Suite: Isolated pytest + TestClient suite using monkeypatch and tmp_path to verify authentication, CRUD lifecycles, cross-user security boundaries, and cascade deletion without touching production data.
+- **JWT Authentication & Security:** Stateless authentication using `HTTPBearer` tokens, PBKDF2 password hashing, and environment-managed signing keys (`python-dotenv`).
+- **Multi-User Data Isolation:** Every task query and mutation is scoped by authenticated `user_id`, blocking unauthorized cross-user access (`404` / `401`).
+- **Relational SQLite Schema:** Enforces foreign-key constraints (`PRAGMA foreign_keys = ON`) with `ON DELETE CASCADE` so deleting a user account automatically wipes all associated tasks.
+- **Full Task Management:** Create, edit, complete, filter (by title, priority `1–5`, and completion status), sort, and drag-and-drop reorder tasks with persistent ordering.
+- **Account Management:** Update display names, change passwords with current-password verification, and delete accounts.
+- **Automated Test Suite:** Isolated `pytest` + `TestClient` suite using `monkeypatch` and `tmp_path` to verify authentication, CRUD lifecycles, cross-user security boundaries, and cascade deletion without touching production data.
 
-Tech Stack
+## Tech Stack
 
-• Backend: Python, FastAPI, SQLite (sqlite3), PyJWT, Pydantic v2, python-dotenv
-• Testing: pytest, httpx (fastapi.testclient)
-• Frontend: React, Vite, React Router, CSS (Dark Theme)
+- **Backend:** Python, FastAPI, SQLite (`sqlite3`), PyJWT, Pydantic v2, `python-dotenv`
+- **Testing:** `pytest`, `httpx` (`fastapi.testclient`)
+- **Frontend:** React, Vite, React Router, CSS (Dark Theme)
 
-Project Structure
+## Project Structure
 
-Show Code
-Download diagram SVG
+```text
+├── backend/
+│   ├── main.py              # FastAPI routes, JWT auth, and SQLite database logic
+│   ├── test_main.py         # Pytest integration & security test suite
+│   ├── requirements.txt     # Backend Python dependencies
+│   └── .env.example         # Environment variable template
+├── frontend/
+│   ├── src/                 # React components (TaskPage, LoginPage, AccountPage, NavBar)
+│   └── package.json         # Frontend dependencies
+└── .gitignore
+```
 
-API Endpoints
+## API Endpoints
 
+### Authentication & Account
 
-Authentication & Account
+| Method | Endpoint | Auth Required | Description |
+| :--- | :--- | :---: | :--- |
+| `POST` | `/register` | No | Register a new user account (`204`) |
+| `POST` | `/login` | No | Authenticate credentials and issue a JWT (`200`) |
+| `PUT` | `/account/change_display_name` | Yes | Update user's display name (`204`) |
+| `PUT` | `/account/change_password` | Yes | Verify current password and update password (`204`) |
+| `DELETE` | `/account/delete_account` | Yes | Verify password and cascade-delete user + tasks (`204`) |
 
+### Tasks
 
-Method	Endpoint	Auth Required	Description
-POST
-	/register	No	Register a new user account (204)
-POST
-	/login	No	Authenticate credentials and issue a JWT (200)
-PUT
-	/account/change_display_name	Yes	Update user's display name (204)
-PUT
-	/account/change_password	Yes	Verify current password and update password (204)
-DELETE
-	/account/delete_account	Yes	Verify password and cascade-delete user + tasks (204)
+| Method | Endpoint | Auth Required | Description |
+| :--- | :--- | :---: | :--- |
+| `GET` | `/tasks` | Yes | Retrieve all tasks belonging to the authenticated user (`200`) |
+| `POST` | `/tasks` | Yes | Create a new task (`200`) |
+| `PUT` | `/tasks` | Yes | Update task title, description, or priority (`200`) |
+| `PUT` | `/tasks/{task_id}` | Yes | Toggle task completion status (`200`) |
+| `PUT` | `/tasks/reorder` | Yes | Persist custom drag-and-drop task order |
+| `DELETE` | `/tasks/{task_id}` | Yes | Delete a task owned by the authenticated user (`200`) |
 
-Authentication & AccountExport to Sheets
+## Local Setup & Installation
 
-Tasks
+### 1. Backend Setup
 
-
-Method	Endpoint	Auth Required	Description
-GET
-	/tasks	Yes	Retrieve all tasks belonging to the authenticated user (200)
-POST
-	/tasks	Yes	Create a new task (200)
-PUT
-	/tasks	Yes	Update task title, description, or priority (200)
-PUT
-	/tasks/{task_id}	Yes	Toggle task completion status (200)
-PUT
-	/tasks/reorder	Yes	Persist custom drag-and-drop task order
-DELETE
-	/tasks/{task_id}	Yes	Delete a task owned by the authenticated user (200)
-
-TasksExport to Sheets
-
-Local Setup & Installation
-
-
-1. Backend Setup
-
-bash
+```bash
 cd backend
 python -m venv .venv
 # Activate virtual environment:
@@ -74,27 +66,36 @@ python -m venv .venv
 # macOS/Linux: source .venv/bin/activate
 
 pip install -r requirements.txt
+```
 
-Create a .env file in backend/ (see .env.example):
-env
+Create a `.env` file in `backend/` (see `.env.example`):
+
+```env
 SECRET_KEY=your_generated_secret_key_here
-Use code with caution.
+```
+
 Start the FastAPI development server:
-bash
+
+```bash
 fastapi dev main.py
+```
 
-Interactive API documentation is available at http://127.0.0.1:8000/docs.
+Interactive API documentation is available at `http://127.0.0.1:8000/docs`.
 
-2. Frontend Setup
+### 2. Frontend Setup
 
-bash
+```bash
 cd frontend
 npm install
 npm run dev
+```
 
-Running Tests
+## Running Tests
 
-Run the automated backend test suite from the backend/ directory:
-bash
+Run the automated backend test suite from the `backend/` directory:
+
+```bash
 pytest -v
-Tests automatically redirect database connections to temporary per-test SQLite files via monkeypatch and tmp_path.
+```
+
+Tests automatically redirect database connections to temporary per-test SQLite files via `monkeypatch` and `tmp_path`.
