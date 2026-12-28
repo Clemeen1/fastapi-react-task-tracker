@@ -83,7 +83,6 @@ fastapi dev main.py
 Interactive API documentation is available at `http://127.0.0.1:8000/docs`.
 
 ### 2. Frontend Setup
-
 ```bash
 cd frontend
 npm install
@@ -91,8 +90,7 @@ npm run dev
 ```
 
 ## Running Tests
-
-Run the automated backend test suite from the `backend/` directory:
+Run the automated backend tests from the `backend/` directory:
 
 ```bash
 pytest -v
