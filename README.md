@@ -1,6 +1,10 @@
 # FastAPI + React Task Manager
 A full-stack task management web application built with **FastAPI**, **SQLite**, and **React**. Designed with a focus on backend security, RESTful API design, data isolation, and automated integration testing.
 
+## Link to Webapp
+https://fastapi-react-task-tracker-ui.onrender.com/
+Note: It is hosted on Render using the free tier. Initial Register/Login may take ~30 seconds to wake the server from sleep.
+
 ## Features
 - **JWT Authentication & Security:** Stateless authentication using `HTTPBearer` tokens, PBKDF2 password hashing, and environment-managed signing keys (`python-dotenv`).
 - **Multi-User Data Isolation:** Every task query and mutation is scoped by an authenticated `user_id`, blocking unauthorized cross-user access.
