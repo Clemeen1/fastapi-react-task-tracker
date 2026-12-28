@@ -23,7 +23,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 app = FastAPI()
 #allow incoming connection from Render, defaults to local host if local
-frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173")
+frontend_url = os.getenv("https://fastapi-react-task-tracker-ui.onrender.com", "http://localhost:5173")
 
 app.add_middleware(
     CORSMiddleware,
