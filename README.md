@@ -1,9 +1,7 @@
 # FastAPI + React Task Manager
-
 A full-stack task management web application built with **FastAPI**, **SQLite**, and **React**. Designed with a focus on backend security, RESTful API design, data isolation, and automated integration testing.
 
 ## Features
-
 - **JWT Authentication & Security:** Stateless authentication using `HTTPBearer` tokens, PBKDF2 password hashing, and environment-managed signing keys (`python-dotenv`).
 - **Multi-User Data Isolation:** Every task query and mutation is scoped by an authenticated `user_id`, blocking unauthorized cross-user access.
 - **Relational SQLite Schema:** Enforces foreign-key constraints (`PRAGMA foreign_keys = ON`) with `ON DELETE CASCADE` so deleting a user account automatically wipes all associated tasks with that account.
@@ -12,13 +10,11 @@ A full-stack task management web application built with **FastAPI**, **SQLite**,
 - **Automated Tests:** Isolated `pytest` + `TestClient` suite using `monkeypatch` and `tmp_path` to verify authentication, CRUD lifecycles, cross-user security boundaries, and cascade deletion without touching production data.
 
 ## Tech Stack
-
 - **Backend:** Python, FastAPI, SQLite 3, PyJWT, Pydantic v2, `python-dotenv`
 - **Testing:** `pytest`, `httpx` (`fastapi.testclient`)
 - **Frontend:** React, Vite, React Router, CSS
 
 ## Project Structure
-
 ```text
 ├── backend/
 │   ├── main.py              # FastAPI routes, JWT auth, and SQLite database logic
@@ -34,7 +30,6 @@ A full-stack task management web application built with **FastAPI**, **SQLite**,
 ## API Endpoints
 
 ### Authentication & Account
-
 | Method | Endpoint | Auth Required | Description |
 | :--- | :--- | :---: | :--- |
 | `POST` | `/register` | No | Register a new user account (`204`) |
@@ -44,7 +39,6 @@ A full-stack task management web application built with **FastAPI**, **SQLite**,
 | `DELETE` | `/account/delete_account` | Yes | Verify password and cascade-delete user + tasks (`204`) |
 
 ### Tasks
-
 | Method | Endpoint | Auth Required | Description |
 | :--- | :--- | :---: | :--- |
 | `GET` | `/tasks` | Yes | Retrieve all tasks belonging to the authenticated user (`200`) |
@@ -57,7 +51,6 @@ A full-stack task management web application built with **FastAPI**, **SQLite**,
 ## Local Setup & Installation
 
 ### 1. Backend Setup
-
 ```bash
 cd backend
 python -m venv .venv
@@ -69,13 +62,11 @@ pip install -r requirements.txt
 ```
 
 Create a `.env` file in `backend/` (see `.env.example`):
-
 ```env
 SECRET_KEY=your_generated_secret_key_here
 ```
 
 Start the FastAPI development server:
-
 ```bash
 fastapi dev main.py
 ```
