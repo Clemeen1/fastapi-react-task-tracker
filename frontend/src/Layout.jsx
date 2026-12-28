@@ -13,7 +13,7 @@ export default function NavBar({currentUser, setCurrentUser}){
         <>
             <nav className="navbar">
                 <span className="nav-brand">
-                    Task Tracker
+                    Task Tracker (this app is a WIP)
                 </span>
                 <div className="navbar-links">
                     {currentUser ? (

@@ -355,7 +355,7 @@ export default function TaskPage({currentUser, setCurrentUser}){
             </div>
             <div className='section-container'>
                 <h2>Task List:</h2>
-                {sortedVisibleTaskList.length === 0 ? <div>{filterTitleInput || filterCompletedInput || filterPriorityInput ? "No Tasks Matching Your Filter" : "No Tasks"}</div> :
+                {sortedVisibleTaskList.length === 0 ? <div>{filterTitleInput || filterCompletedInput || filterPriorityInput ? "No Tasks Matching Your Filter" : "No Tasks currently. Add one above!"}</div> :
                     <ul>
                         {sortedVisibleTaskList.map((task, index) => (
                             <li
