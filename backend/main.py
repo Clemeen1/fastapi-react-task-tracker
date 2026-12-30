@@ -3,7 +3,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 #database
-import sqlite3
 import psycopg
 from psycopg.rows import dict_row
 
