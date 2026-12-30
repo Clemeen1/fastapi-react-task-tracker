@@ -1,5 +1,6 @@
+import os
 import main
-import sqlite3
+import psycopg
 import pytest
 #pytest uses two simple naming rules to find them automatically:
 #1. File name: Any file starting with test_ (like test_main.py).
@@ -20,21 +21,21 @@ client = TestClient(main.app)
 #autouse=True tells pytest to run this fixture before every single test in the file, same as putting it in the test paranthesis.
 #this will generate a fresh db with new tables and connect to it for every single test
 @pytest.fixture(autouse=True)
-def temp_test_db(monkeypatch, tmp_path): #monkeypatch and tmp_path are built-in fixtures that come with pytest
-    test_db_path = tmp_path / "test_taskapp.db" #tmp_path creates a new empty temp folder for the test run, it is cleaned up afterwards
+def temp_test_db(monkeypatch): #monkeypatch is a built-in fixture that come with pytest
+    test_url = os.getenv("TEST_DATABASE_URL")
+    if not test_url:
+        pytest.skip("TEST_DATABASE_URL has not been set, skipping PostgreSQL integration tests")
 
-    def get_test_db(): #helper function to access the table, it must be nested inside here because it opens the temp db inside the tmp folder path, which only exists here
-        #also because every test creates it own brand-new folder instead of sharing one leftover database.
-        conn = sqlite3.connect(test_db_path) #connects to the tmp db file we create
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys = ON;")
-        return conn
-    
-    # in imported main file, finds the function named "get_db", and temp replace with get_test_db ^, any call to get_db() in main.py will use the test database instead.
-    monkeypatch.setattr(main, "get_db", get_test_db)
-    
-    #test_taskapp.db starts out with 0 tables, so run main.init_db() calls the helper function to create the tables first.
+    # in imported main file, finds the DATABASE_URL, and temp replace it ^, any call to DATABASE_URL in main.py will use the test database instead.
+    monkeypatch.setattr(main, "DATABASE_URL", test_url)
+
+    #test db starts out with 0 tables, so run main.init_db() calls the helper function to create the tables first.
     main.init_db()
+
+    # wipe all rows and reset IDs cleanly before each test
+    with psycopg.connect(test_url) as conn:
+        with conn:
+            conn.execute("TRUNCATE TABLE tasks, users RESTART IDENTITY CASCADE")
 
 #Within a single test, each requested fixture runs once, results are saved, and the result is used if multiple fixtures or the test calls them again within the same test.
 #Values reset between tests: Once a test finishes, pytest wipes the cache and runs the fixture fresh for the next test, tests never pollute each other.
@@ -99,7 +100,7 @@ def test_task_cycle(auth_headers):
     #get a list of tasks
     tasklist = get_tasklist(auth_headers)
     assert tasklist[0]["title"] == "pet the cat" 
-    assert tasklist[0]["priority"] == 1
+    assert tasklist[0]["priority"] == True
 
     #edit the task (first task_id created is always 1)
     edit_res = client.put("/tasks", headers=auth_headers, json={"title": "adopt a 2nd cat", "description": "cat needs a friend", "priority": 3, "task_id": 1})
@@ -199,7 +200,9 @@ def test_account_lifecycle(auth_headers_A):
     assert fetchlist_response.status_code == 401 #this comes from get_current_user fn
 
     #check if any tasks were orphaned in the table after deleted the user
-    conn = main.get_db()
-    remaining_tasks = conn.execute("SELECT * FROM tasks WHERE user_id = 1").fetchall()
-    conn.close()
-    assert remaining_tasks == []
+    try:
+        conn = main.get_db()
+        remaining_tasks = conn.execute("SELECT * FROM tasks WHERE user_id = 1").fetchall()
+        assert remaining_tasks == []
+    finally:
+        conn.close()
