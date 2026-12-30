@@ -1,7 +1,11 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+
+#database
 import sqlite3
+import psycopg
+from psycopg.rows import dict_row
 
 # for authentication
 import jwt
@@ -34,46 +38,10 @@ app.add_middleware(
 )
 
 
-#helper function to create tables
-#ON DELETE CASCADE deletes all tasks associated with that user_id if the user is ever deleted
-def init_db():
-    conn = get_db()
-    try:
-        with conn:
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS users (
-                    user_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    username TEXT UNIQUE NOT NULL,
-                    password_hash TEXT NOT NULL,
-                    display_name TEXT UNIQUE
-                )
-            """)
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS tasks (
-                    task_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    user_id INTEGER NOT NULL, 
-                    title TEXT NOT NULL CHECK(LENGTH(title) <= 50),
-                    description TEXT DEFAULT '' CHECK(LENGTH(description) <= 500),
-                    priority INTEGER NOT NULL DEFAULT 5,
-                    completed BOOL NOT NULL DEFAULT FALSE,
-                    task_order INTEGER,
-                    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
-                )
-            """)
-    finally:
-        conn.close()
-
-#helper function to access tables
-def get_db():
-    conn = sqlite3.connect("taskapp.db")
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON;") #enforce foreign key usage
-    return conn
-
 #helper functions for password hashing and verification
 def hash_password(password: str) -> str: #arrow is a return type hint
     salt = os.urandom(16)  # generates a random unique 16-byte salt for each user
-    #Mix the password + salt together and scrambles them 100,000 times, impossible to unscramble
+    #Mix the password + salt together and scrambles it 100,000 times, impossible to unscramble
     pw_hash = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 100_000)
      #Converts the bytes into text(hexadecimal) and glues the unique salt and hash with a colon : so SQLite can store it in a single TEXT column.
     return f"{salt.hex()}:{pw_hash.hex()}"
@@ -88,14 +56,56 @@ def verify_password(entered_password: str, stored_hash: str) -> bool: #returns t
 # Always looks for .env in the same folder as main.py, regardless of where terminal commands run
 env_path = Path(__file__).resolve().parent / ".env"
 
-load_dotenv(dotenv_path=env_path)
 
+load_dotenv(dotenv_path=env_path)
 load_dotenv()  # Reads variables from .env into os.environ
 SECRET_KEY = os.getenv("SECRET_KEY")
 # refuse to boot with a clear error instead of silently signing tokens with None
 if not SECRET_KEY:
     raise RuntimeError("SECRET_KEY is not set in environment variables or .env file!")
 ALGORITHM = "HS256"
+
+
+#LINK TO POSTGRESQL INSIDE .env/.env_example
+DATABASE_URL = os.getenv("DATABASE_URL")
+if not DATABASE_URL:
+    raise RuntimeError("DATABASE_URL is not set in environment variables or .env file!")
+
+#helper function to access tables
+def get_db():
+    return psycopg.connect(DATABASE_URL, row_factory=dict_row)  #.connect creates a new database session and connects to the postgresql db server
+    #keep this helper function to avoid having to rewrite the test file that was origiaally written with sqlite in use
+
+
+#helper function to create tables
+#ON DELETE CASCADE deletes all tasks associated with that user_id if the user is ever deleted
+#SERIAL is used in place of INTEGER on PRIMARY KEYs to auto-generate incrementing numbers, whereas INTEGER is used when the number is supplied yourself
+def init_db():
+    conn = get_db()
+    try:
+        with conn:
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS users (
+                    user_id SERIAL PRIMARY KEY,
+                    username TEXT UNIQUE NOT NULL,
+                    password_hash TEXT NOT NULL,
+                    display_name TEXT UNIQUE
+                )
+            """)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS tasks (
+                    task_id SERIAL PRIMARY KEY,
+                    user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE, 
+                    title TEXT NOT NULL CHECK(LENGTH(title) <= 50),
+                    description TEXT DEFAULT '' CHECK(LENGTH(description) <= 500),
+                    priority INTEGER NOT NULL DEFAULT 5,
+                    completed BOOL NOT NULL DEFAULT FALSE,
+                    task_order INTEGER
+                )
+            """)
+    finally:
+        conn.close()
+
 
 #helper functions for jwt authentication
 #this returns a signed token string when a user logs in or registers using a secret key only visible on backend
@@ -129,9 +139,8 @@ def get_current_user(incoming_credentials: HTTPAuthorizationCredentials = Depend
         conn = get_db()
         try:
             with conn:
-                cursor=conn.execute("""SELECT 1 FROM users WHERE user_id = ?""", (user_id,))
+                existing_user = conn.execute("""SELECT 1 FROM users WHERE user_id = %s""", (user_id,)).fetchone()
                 #check if the username already exists
-                existing_user = cursor.fetchone()
                 if not existing_user:
                     raise HTTPException(status_code=401, detail="No such user exists.")
         finally:
@@ -197,23 +206,22 @@ def register_user(new_user_data: UserRegisterLogin):
     conn = get_db()
     try:
         with conn:
-            cursor=conn.execute("""SELECT user_id FROM users WHERE username = ?""",
+            existing_user = conn.execute("""SELECT user_id FROM users WHERE username = %s""",
                 (new_username,)
-            )
+            ).fetchone() #grabs only the first matching row as a single dict, or None if cant find
 
             #check if the username already exists
-            existing_user = cursor.fetchone()
             if existing_user:
                 raise HTTPException(status_code=400, detail="That username is already in use, try a different one.")
 
             #create a new password hash
             new_password_hash = hash_password(new_user_data.password)
 
-            #IMPORTANT: when registering the display name is first set to the username by default, can be changed in account page
+            #When registering the display name is first set to the username by default, it can be changed by the user in the account page
             new_display_name = new_username
 
             #insert the new user into users table
-            cursor = conn.execute("""INSERT INTO users (username, password_hash, display_name) VALUES (?, ?, ?)""",
+            conn.execute("""INSERT INTO users (username, password_hash, display_name) VALUES (%s, %s, %s)""",
                 (new_username, new_password_hash, new_display_name)
             )
     finally:
@@ -226,11 +234,11 @@ def login_user(user_data: UserRegisterLogin):
     conn = get_db()
     try:
         with conn:
-            cursor=conn.execute("""SELECT * FROM users WHERE username = ?""",
+            existing_user = conn.execute("""SELECT * FROM users WHERE username = %s""",
                 (user_data.username,)
-            )
+            ).fetchone()
+
             #check if that username exists and the corresponding password_hash matches
-            existing_user = cursor.fetchone()
             if not existing_user or not verify_password(user_data.password, existing_user["password_hash"]):
                 raise HTTPException(status_code=401, detail="Invalid username or password")
 
@@ -255,11 +263,11 @@ def change_password(user_data: ChangePassword, user_id: int = Depends(get_curren
     conn = get_db()
     try:
         with conn:
-            cursor=conn.execute("""SELECT * FROM users WHERE user_id = ?""",
+            existing_user = conn.execute("""SELECT * FROM users WHERE user_id = %s""",
                 (user_id,)
-            )
+            ).fetchone()
+
             #check if that username exists and the corresponding password_hash matches
-            existing_user = cursor.fetchone()
             if not existing_user or not verify_password(user_data.password, existing_user["password_hash"]):
                 raise HTTPException(status_code=401, detail="Invalid password")
 
@@ -267,7 +275,7 @@ def change_password(user_data: ChangePassword, user_id: int = Depends(get_curren
             new_password_hash = hash_password(user_data.new_password)
 
             #update password in the users table
-            cursor = conn.execute("""UPDATE users SET password_hash = ? WHERE user_id = ?""", 
+            conn.execute("""UPDATE users SET password_hash = %s WHERE user_id = %s""", 
                 (new_password_hash, user_id,)
             )
             #this route will force logout the user on frontend
@@ -286,16 +294,16 @@ def change_display_name(user_data: ChangeDisplayName, user_id: int = Depends(get
     conn = get_db()
     try:
         with conn:
-            cursor=conn.execute("""SELECT * FROM users WHERE user_id = ?""",
+            existing_user = conn.execute("""SELECT * FROM users WHERE user_id = %s""",
                 (user_id,)
-            )
+            ).fetchone()
+
             #check if that username exists and the corresponding password_hash matches
-            existing_user = cursor.fetchone()
             if not existing_user or not verify_password(user_data.password, existing_user["password_hash"]):
                 raise HTTPException(status_code=401, detail="Invalid password.")
             
             #update display name in the users table
-            cursor = conn.execute("""UPDATE users SET display_name = ? WHERE user_id = ?""", 
+            conn.execute("""UPDATE users SET display_name = %s WHERE user_id = %s""", 
                 (new_display_name, user_id,)
             )
             #does not need to return anything, keeping the old token on front end, display name is updated on front end
@@ -309,17 +317,17 @@ def delete_account(user_data: PasswordRequirement, user_id: int = Depends(get_cu
     conn = get_db()
     try:
         with conn:
-            cursor=conn.execute("""SELECT * FROM users WHERE user_id = ?""",
+            existing_user = conn.execute("""SELECT * FROM users WHERE user_id = %s""",
                 (user_id,)
-            )
+            ).fetchone()
+
             #check if that username exists and the corresponding password_hash matches
-            existing_user = cursor.fetchone()
             if not existing_user or not verify_password(user_data.password, existing_user["password_hash"]):
                 raise HTTPException(status_code=401, detail="Invalid password.")
             
-            #delete the user
+            #delete that user
             user_id = existing_user["user_id"]
-            cursor = conn.execute("""DELETE FROM users WHERE user_id = ?""", 
+            conn.execute("""DELETE FROM users WHERE user_id = %s""", 
                 (user_id,)
             )
     finally:
@@ -335,14 +343,14 @@ def get_all_tasks(user_id: int = Depends(get_current_user)): #user_token comes f
     try:
         with conn:
             #the task list sent is by default ordered by the user controlled task_order
-            cursor = conn.execute("""SELECT * FROM tasks WHERE user_id = ? ORDER BY task_order ASC NULLS LAST""",
+            rows = conn.execute("""SELECT * FROM tasks WHERE user_id = %s ORDER BY task_order ASC NULLS LAST""",
                 (user_id,)
-            )
-            tasks = []
-            rows = cursor.fetchall()
+            ).fetchall()
 
+            #this will be a list of dicts
+            tasks = []
             for row in rows:
-                #convert each row into the Task model
+                #convert each row into the Task model, each row is a dict due to row_factory in get_db()
                 row_task = Task(
                         title = row["title"],
                         priority = row["priority"],
@@ -352,8 +360,8 @@ def get_all_tasks(user_id: int = Depends(get_current_user)): #user_token comes f
                     )
                 #append each task to the tasks list to be sent to frontend
                 tasks.append(row_task)
+        #send the list of dicts to frontend
         return tasks
-
     finally:
         conn.close()
 
@@ -369,15 +377,19 @@ def create_task(new_task: TaskCreate, user_id: int = Depends(get_current_user)):
     conn = get_db()
     try:
         with conn:
-            cursor = conn.execute("""INSERT INTO tasks (user_id, title, priority, description) VALUES (?, ?, ?, ?)""",
-                (user_id, title, priority, description)
-            )
-        #keep track of the newly create row primary id, .lastrowid only works with INSERT statements
-        new_id = cursor.lastrowid
-        
+            created_task_row = conn.execute("""INSERT INTO tasks (user_id, title, priority, description) 
+                VALUES (%s, %s, %s, %s) 
+                RETURNING task_id
+                """,
+                (user_id, title, priority, description,)
+            ).fetchone()
+
+            created_task_id = created_task_row["task_id"] # extract the int from {"task_id": 1}
+
+        #keep track of the newly create row primary id        
         # Create an instance of the model to send back
         saved_task = Task(
-            task_id = new_id,
+            task_id = created_task_id,
             title = title,
             description = description,
             priority = priority,
@@ -399,14 +411,11 @@ def edit_task(edited_task: TaskEdit, user_id: int = Depends(get_current_user)): 
     conn = get_db()
     try:
         with conn:
-            cursor = conn.execute("""UPDATE tasks SET title = ?, description = ?, priority = ? WHERE task_id = ? AND user_id = ?""", 
+            #make the edit
+            row = conn.execute("""UPDATE tasks SET title = %s, description = %s, priority = %s WHERE task_id = %s AND user_id = %s RETURNING *""", 
                 (title, description, priority, task_id, user_id,)
-            )        
-            cursor = conn.execute("""SELECT * FROM tasks WHERE task_id = ? AND user_id = ?""", (task_id, user_id,))
-            
-            #check if that task exists
-            row = cursor.fetchone()
-            if not row: raise HTTPException(status_code=404, detail="Unable to edit task")
+            ).fetchone()        
+            if not row: raise HTTPException(status_code=404, detail= "Unable to edit task")
             
             #convert the selected sql row into a clean JSON object using Pydantic model to be sent back
             edited_task = TaskEdit(
@@ -421,14 +430,36 @@ def edit_task(edited_task: TaskEdit, user_id: int = Depends(get_current_user)): 
         conn.close()
 
 
+#TODO THIS CAN USE A CURSOR FOR PERFORMANCE
 @app.put("/tasks/reorder")
 def reorder_task(reorderedIds: list[int], user_id: int = Depends(get_current_user)):
     conn = get_db()
     try:
         with conn:
-            # enumerate is a cleaner way of doing a for loop in python
-            for task_order, task_id in enumerate(reorderedIds):
-                conn.execute("""UPDATE tasks SET task_order = ? WHERE task_id = ? AND user_id = ?""", (task_order, task_id, user_id,))
+            with conn.cursor() as cur:
+                #executemany() runs the same SQL query repeatedly, it expects an iterable of sequences: 
+                #   meaning an outer list (representing all the rows to insert) containing inner tuples
+                #   or lists (representing the column values for each individual row).
+                cur.executemany("""UPDATE tasks SET task_order = %s WHERE task_id = %s AND user_id = %s""", 
+                    [(task_order, task_id, user_id) for task_order, task_id in enumerate(reorderedIds)] #this is a list comprehension
+
+                    # If reorderedIds = [14, 9, 22], enumerate(reorderedIds) returns a sequence of 2-item:
+                        # (0, 14)   # Step 1: (index, value)
+                        # (1, 9)    # Step 2: (index, value)
+                        # (2, 22)   # Step 3: (index, value)
+                    # Iteration 1: (0, 14) → task_order = 0, task_id = 14
+                    # Iteration 2: (1,  9) → task_order = 1, task_id = 9
+                    # Iteration 3: (2, 22)
+
+                    #List comprehension builds a new list:
+                        # Unpacks each pair obtained from enumerate into task_order and task_id, then attaches user_id at the end
+                        # [(0, 14, 1), (1, 9, 1), (2, 22, 1)]
+                    #execute.many(query, params_list) usess this list to repeated update the table
+                )
+
+            #OLD CODE
+            #for task_order, task_id in enumerate(reorderedIds):
+            #    conn.execute("""UPDATE tasks SET task_order = %s WHERE task_id = %s AND user_id = %s""", (task_order, task_id, user_id,))    
             return {"message": "Order updated"}
     finally:
         conn.close()
@@ -438,13 +469,9 @@ def reorder_task(reorderedIds: list[int], user_id: int = Depends(get_current_use
 @app.put("/tasks/{task_id}")
 def complete_task(task_id: int, user_id: int = Depends(get_current_user)):
     conn = get_db()
-    try:    #first complete the task by UPDATE then SELECT it
+    try:    #complete the task by UPDATE then store it as variable row
         with conn:
-            cursor = conn.execute("""UPDATE tasks SET completed = NOT completed WHERE task_id = ? AND user_id = ?""", (task_id, user_id,))
-            cursor = conn.execute("""SELECT * FROM tasks WHERE task_id = ? AND user_id = ?""", (task_id, user_id,))
-
-            #check if the task exists
-            row = cursor.fetchone()
+            row = conn.execute("""UPDATE tasks SET completed = NOT completed WHERE task_id = %s AND user_id = %s RETURNING *""", (task_id, user_id,)).fetchone()
             if not row:
                 raise HTTPException(status_code=404, detail="Task not found")
             
@@ -466,8 +493,8 @@ def delete_task(task_id: int, user_id: int = Depends(get_current_user)): #verify
     conn = get_db()
     try:
         with conn:
-            cursor = conn.execute("""DELETE FROM tasks WHERE task_id = ? AND user_id = ?""", (task_id, user_id))    
-            if cursor.rowcount == 0:
+            deleted_task = conn.execute("""DELETE FROM tasks WHERE task_id = %s AND user_id = %s RETURNING task_id""", (task_id, user_id)).fetchone()    
+            if not deleted_task:
                 raise HTTPException(status_code=404, detail="Could not delete, task not found")
         #return a JSON dict so React can parse the response with response.json()
         return {"message": "Successfully deleted task"}
