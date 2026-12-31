@@ -75,6 +75,7 @@ export default function LoginPage({ currentUser, setCurrentUser }){
     return(
         <main >
             <h2>LOGIN TO YOUR ACCOUNT</h2>
+            <div>{pageMessage}</div>
             <form onSubmit={handleLoginUser}>
                 <div>
                     Username: <input type="text" placeholder="username" value={usernameInput} onChange={(e) => setUsernameInput(e.target.value)} />
@@ -86,7 +87,7 @@ export default function LoginPage({ currentUser, setCurrentUser }){
                 <button type="button" onClick={() => handleRegisterUser()}>Register</button>
             </form>
             <p>This site is a personal project, please do not use any usernames or passwords that can be used to access sensitive information.</p>
-            <div>{pageMessage}</div>
+            <p>Please wait 30~ seconds for the first login/register upon visiting the site for the server to awaken, as it is hosted using Render's free tier.</p>
         </main>
     );
 }

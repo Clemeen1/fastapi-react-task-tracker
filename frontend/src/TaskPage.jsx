@@ -194,7 +194,7 @@ export default function TaskPage({currentUser, setCurrentUser}){
         }
     }
 
-    //THIS WAS REMOVED FROM THE PAGE reorder task by clicking arrow buttons (optimistic)
+    //(THIS WAS REMOVED FROM THE PAGE) reorder task by clicking arrow buttons (optimistic)
     async function handleClickReorderTask(index, direction){
         let targetIndex;
         if (direction === "up"){
@@ -209,10 +209,8 @@ export default function TaskPage({currentUser, setCurrentUser}){
         //array destructuring assignment to order the 2 tasks
         [reorderedTaskList[index], reorderedTaskList[targetIndex]] = [reorderedTaskList[targetIndex], reorderedTaskList[index]];
         setTaskList(reorderedTaskList);
-
         //extract the reordered ids
         const reorderedIds = reorderedTaskList.map((task) => task.task_id);
-
         //update the table with the new id sequence
         const response = await fetch(BACKEND_URL + "/tasks/reorder", {
             method: "PUT",
@@ -222,7 +220,6 @@ export default function TaskPage({currentUser, setCurrentUser}){
             },
             body: JSON.stringify(reorderedIds),
         });
-
         //revert the tasklist if it failed to update the table
         if (!response.ok) {
             setTaskList(taskListBackup);
@@ -278,6 +275,7 @@ export default function TaskPage({currentUser, setCurrentUser}){
         }
     }
 
+
     //clear active filters when you click clear button or add a new task
     function handleClearFilters(){
         setFilterTitleInput("");
@@ -285,28 +283,27 @@ export default function TaskPage({currentUser, setCurrentUser}){
         setFilterCompletedInput("");
     }
 
-    //filters out the final list to display based on user set filters
+
+    //filters out the tasklist received from backend, to display based on user set filters
     const visibleTaskList = taskList.filter((task) => {
-        //return false for the task if title filter doesnt match
+        //return false for a task if the title doesnt match the filter
         const titleFilter = filterTitleInput.trim().toLowerCase();
         if (titleFilter && !task.title.toLowerCase().includes(titleFilter)){
             return false;
         }
-
-        //return false for the task if priority doesnt match
+        //return false for a task if priority doesnt match the filter
         if (filterPriorityInput && task.priority !== Number(filterPriorityInput)){
             return false;
         }
-
-        //return false for the task if completed doesnt match 
+        //return false for a task if completed doesnt match the filter
         //writing it like this to get around javascript quirk where string "false" is a truthy value
         if (filterCompletedInput !== "" && Boolean(task.completed) !== (filterCompletedInput === "true")) {
             return false;
         }
-
-        //only include the task in the visibleTasksList if all the filters match
+        //only include a task in the visibleTasksList if all the filters match
         return true;
     });
+
 
     //TASK SORTING LOGIC
     const sortedVisibleTaskList = [...visibleTaskList];
@@ -353,6 +350,7 @@ export default function TaskPage({currentUser, setCurrentUser}){
                     <button type="submit">Create Task</button>
                 </form>
             </div>
+
             <div className='section-container'>
                 <h2>Task List:</h2>
                 {sortedVisibleTaskList.length === 0 ? <div>{filterTitleInput || filterCompletedInput || filterPriorityInput ? "No Tasks Matching Your Filter" : "No Tasks currently. Add one above!"}</div> :
@@ -428,6 +426,7 @@ export default function TaskPage({currentUser, setCurrentUser}){
                     </ul>
                 }
             </div>
+            
             <div className='section-container'>
                 <div className="filters-bar">
                     <h3>Filters:</h3>
